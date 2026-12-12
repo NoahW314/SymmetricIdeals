@@ -6,12 +6,16 @@ Authors: Noah Walker
 module
 
 public import Mathlib
-public import SymmetricIdeals.Homogeneous.Basic
+
+import SymmetricIdeals.Homogeneous.Basic
 
 /-!
+Mathlib defines the maximum degree of a monomial that appears in a polynomial as the `totalDegree`,
+but we often have occasion to use the minimum degree appearing in a polynomial.  We develop that
+theory here, calling them `lowestDegree` and `highestDegree`.
 -/
 
-@[expose] public section
+public section
 
 open MvPolynomial
 
@@ -28,7 +32,7 @@ lemma highestDegree_zero : highestDegree (0 : MvPolynomial α R) = 0 := by
 lemma lowestDegree_zero : lowestDegree (0 : MvPolynomial α R) = 0 := by
   simp [lowestDegree]
 
-lemma bddAbove_setOf_homogeneousComponent {p : MvPolynomial α R} :
+private lemma bddAbove_setOf_homogeneousComponent {p : MvPolynomial α R} :
     BddAbove {i | homogeneousComponent i p ≠ 0} := by
   rw [bddAbove_def]
   use p.totalDegree
@@ -37,13 +41,31 @@ lemma bddAbove_setOf_homogeneousComponent {p : MvPolynomial α R} :
   contrapose! hi
   exact homogeneousComponent_eq_zero i p hi
 
-lemma nonempty_setOf_homogeneousComponent {p : MvPolynomial α R} (hp : p ≠ 0) :
+private lemma nonempty_setOf_homogeneousComponent {p : MvPolynomial α R} (hp : p ≠ 0) :
     {i | homogeneousComponent i p ≠ 0}.Nonempty := by
   rw [← sum_homogeneousComponent p] at hp
   apply Finset.exists_ne_zero_of_sum_ne_zero at hp
   obtain ⟨i, hi, hp⟩ := hp
   use i
   rwa [Set.mem_ofPred]
+
+lemma lowestDegree_eq_iff {n : ℕ} {p : MvPolynomial α R} (hp : p ≠ 0) : lowestDegree p = n ↔
+    homogeneousComponent n p ≠ 0 ∧ ∀ k < n, homogeneousComponent k p = 0 := by
+  constructor
+  · intro h
+    constructor
+    · exact h ▸ Nat.sInf_mem (nonempty_setOf_homogeneousComponent hp)
+    · subst h
+      intro k hk
+      have := notMem_of_lt_csInf hk (by simp)
+      simpa using this
+  · intro ⟨hn, h⟩
+    refine csInf_eq_of_forall_ge_of_forall_gt_exists_lt ?_ ?_ ?_
+    · exact nonempty_setOf_homogeneousComponent hp
+    · grind
+    · simp only [ne_eq, Set.mem_ofPred_eq]
+      intro i hi
+      use n
 
 lemma lowestDegree_le_highestDegree (p : MvPolynomial α R) : lowestDegree p ≤ highestDegree p := by
   by_cases hp : p = 0

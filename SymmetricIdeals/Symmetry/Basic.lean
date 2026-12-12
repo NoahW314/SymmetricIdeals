@@ -8,9 +8,11 @@ module
 public import Mathlib
 
 /-!
+Define the action of the symmetric group on a polynomial ring by permutation of variables.  Also
+defines (principal) symmetric ideals and proves basic properties about them.
 -/
 
-@[expose] public section
+public section
 
 variable {α R : Type*} [CommSemiring R]
 
@@ -52,12 +54,74 @@ lemma symm_totalDegree (p : MvPolynomial α R) (σ : Perm α) :
     p.totalDegree = (σ • p).totalDegree := by
   rw [symmAct_def, ← renameEquiv_apply, totalDegree_renameEquiv]
 
+lemma exists_eq_smul_of_dvd_of_noZeroDivisors [NoZeroDivisors R] (p : MvPolynomial α R) {σ : Perm α}
+    (h : p ∣ σ • p) : ∃ c : R, σ • p = c • p := by
+  by_cases! hp0 : p = 0
+  · simp [hp0]
+  obtain ⟨q, hq⟩ := h
+  have hqd := hq
+  apply_fun totalDegree at hqd
+  rw [totalDegree_mul_of_isDomain hp0, symm_totalDegree p σ,
+    Nat.left_eq_add, totalDegree_eq_zero_iff_eq_C] at hqd
+  · use q.coeff 0
+    rw [smul_eq_C_mul, ← hqd, mul_comm, hq]
+  · contrapose hp0
+    rw [hp0, mul_zero] at hq
+    exact (smul_eq_zero_iff_eq σ).mp hq
+
+
+-- TODO: upstream this whole section
+
+section SMulDvd
+
+lemma smul_const_dvd {α β : Type*} [Semigroup β] [SMul α β] [IsScalarTower α β β]
+    {b b' : β} (a : α) (h : b ∣ b') : a • b ∣ a • b' := by
+  obtain ⟨c, hc⟩ := h
+  rw [hc, ← smul_mul_assoc]
+  use c
+
+lemma smul_const_dvd' {α β : Type*} [Semigroup β] [SMul α β] [SMulDistribClass α β β]
+    {b b' : β} (a : α) (h : b ∣ b') : a • b ∣ a • b' := by
+  obtain ⟨c, hc⟩ := h
+  rw [hc, ← smul_eq_mul, smul_distrib_smul, smul_eq_mul]
+  use a • c
+
+variable {γ δ : Type*} [Monoid γ] [Monoid δ] [MulDistribMulAction γ δ]
+
+instance : SMulDistribClass γ δ δ where
+  smul_distrib_smul g x y := by simp
+
+lemma dvd_iff_smul_dvd_smul {α β : Type*} [Group α] [Semigroup β] [MulAction α β]
+    [IsScalarTower α β β] (a : α) (b b' : β) :
+    b ∣ b' ↔ a • b ∣ a • b' := by
+  constructor
+  · exact smul_const_dvd a
+  · intro h
+    rw [← one_smul α b, ← one_smul α b', ← inv_mul_cancel a, mul_smul, mul_smul]
+    exact smul_const_dvd a⁻¹ h
+
+lemma dvd_iff_smul_dvd_smul' {α β : Type*} [Group α] [Semigroup β] [MulAction α β]
+    [SMulDistribClass α β β] (a : α) (b b' : β) :
+    b ∣ b' ↔ a • b ∣ a • b' := by
+  constructor
+  · exact smul_const_dvd' a
+  · intro h
+    rw [← one_smul α b, ← one_smul α b', ← inv_mul_cancel a, mul_smul, mul_smul]
+    exact smul_const_dvd' a⁻¹ h
+
+end SMulDvd
+
+lemma dvd_iff_perm_dvd {p q : MvPolynomial α R} (σ : Equiv.Perm α) : p ∣ q ↔ σ • p ∣ σ • q :=
+  dvd_iff_smul_dvd_smul' σ p q
+
 section IsSymmetric
 
 noncomputable def IsSymmetric (S : Set (MvPolynomial α R)) :=
   ∀ σ : Perm α, ∀ f ∈ S, σ • f ∈ S
 
 variable {S : Set (MvPolynomial α R)}
+
+lemma isSymmetric_iff_forall_perm : IsSymmetric S ↔ ∀ σ : Perm α, ∀ f ∈ S, σ • f ∈ S := by rfl
 
 @[simp]
 lemma perm_mem_of_mem {p : MvPolynomial α R} {σ : Perm α}
@@ -95,7 +159,6 @@ lemma isSymmetric_iff_rename_map_eq : IsSymmetric S ↔ ∀ σ : Perm α, (renam
 lemma rename_isSymmetric {σ : Perm α} (h : IsSymmetric S) :
     (rename σ) '' S = S := isSymmetric_iff_rename_map_eq.mp h σ
 
-
 /-- the symmetric closure of S -/
 noncomputable
 def symmSet (S : Set (MvPolynomial α R)) : Set (MvPolynomial α R) := ⋃ σ : Perm α, ((σ • ·) '' S)
@@ -103,6 +166,8 @@ def symmSet (S : Set (MvPolynomial α R)) : Set (MvPolynomial α R) := ⋃ σ : 
 lemma mem_symmSet {f : MvPolynomial α R} :
     f ∈ symmSet S ↔ ∃ σ : Perm α, ∃ g ∈ S, σ • g = f := by
   simp [symmSet]
+
+lemma symmSet_def (S : Set (MvPolynomial α R)) : symmSet S = ⋃ σ : Perm α, ((σ • ·) '' S) := by rfl
 
 @[simp]
 lemma self_le_symmSet : S ≤ symmSet S := by
@@ -276,6 +341,10 @@ lemma symmSpan_singleton_le_of_mem {p q : MvPolynomial α R} (h : q ∈ symmSpan
 noncomputable def IsPrincipalSymmetric (I : Ideal (MvPolynomial α R)) := ∃ f : MvPolynomial α R,
   I = symmSpan {f}
 
+lemma isPSI_iff {I : Ideal (MvPolynomial α R)} :
+    IsPrincipalSymmetric I ↔ ∃ f, I = symmSpan {f} := by
+  rfl
+
 lemma isSymmetric_of_isPSI {I : Ideal (MvPolynomial α R)} (h : IsPrincipalSymmetric I) :
     IsSymmetric (SetLike.coe I) := by
   obtain ⟨f, h⟩ := h
@@ -289,6 +358,13 @@ lemma isPSI_top : IsPrincipalSymmetric (⊤ : Ideal (MvPolynomial α R)) := by
 @[simp]
 lemma isPSI_bot : IsPrincipalSymmetric (⊥ : Ideal (MvPolynomial α R)) := by
   use 0; exact symmSpan_zero.symm
+
+@[simp]
+lemma pow_bot_isPSI (n : ℕ) : IsPrincipalSymmetric ((⊥ : Ideal (MvPolynomial α R)) ^ n) := by
+  by_cases hn : n = 0
+  · simp [hn]
+  rw [← Ideal.zero_eq_bot, zero_pow hn]
+  simp
 
 end IsPrincipalSymmetric
 

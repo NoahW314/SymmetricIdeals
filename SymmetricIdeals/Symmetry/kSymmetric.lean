@@ -5,13 +5,13 @@ Authors: Noah Walker
 -/
 module
 
-public import Mathlib
 public import SymmetricIdeals.Symmetry.Basic
 
 /-!
+A polynomial is k-symmetric if it is fixed (up to a constant) by every permutation of variables.
 -/
 
-@[expose] public section
+public section
 
 variable {α R : Type*} [CommSemiring R] {I : Ideal (MvPolynomial α R)}
 
@@ -19,6 +19,9 @@ open MvPolynomial Rename Equiv
 open scoped Pointwise
 
 def kSymmetric (p : MvPolynomial α R) := ∀ σ : Equiv.Perm α, ∃ c : R, σ • p = c • p
+
+lemma kSymmetric_iff {p : MvPolynomial α R} :
+  kSymmetric p ↔ ∀ σ : Equiv.Perm α, ∃ c : R, σ • p = c • p := by rfl
 
 @[simp]
 lemma kSymmetric_zero : kSymmetric (0 : MvPolynomial α R) := by

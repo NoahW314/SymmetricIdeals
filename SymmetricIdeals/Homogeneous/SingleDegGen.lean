@@ -5,18 +5,17 @@ Authors: Noah Walker
 -/
 module
 
-public import Mathlib
-public import SymmetricIdeals.Homogeneous.Basic
-public import SymmetricIdeals.Homogeneous.MinDeg
 public import SymmetricIdeals.Homogeneous.Degree
-public import SymmetricIdeals.Symmetry.Basic
+public import SymmetricIdeals.Homogeneous.MinDeg
 
 /-!
+An ideal is generated in a single degree if it is the span of the elements in minimal degree
+component.  Any `IsSingleDegGen` ideal is also `IsHomogeneous`.
 -/
 
-@[expose] public section
+public section
 
-open MvPolynomial Rename
+open MvPolynomial
 
 variable {α R : Type*} [CommSemiring R] {I : Ideal (MvPolynomial α R)}
 
@@ -35,6 +34,13 @@ lemma zero_singleDegGen : IsSingleDegGen (0 : Ideal (MvPolynomial α R)) := by
 @[simp]
 lemma bot_singleDegGen : IsSingleDegGen (⊥ : Ideal (MvPolynomial α R)) := by
   simp [IsSingleDegGen]
+
+@[simp]
+lemma top_singleDegGen : IsSingleDegGen (⊤ : Ideal (MvPolynomial α R)) := by
+  simp [IsSingleDegGen, Submodule.one_eq_span]
+
+lemma isSingleDegGen_iff_eq_span : IsSingleDegGen I ↔
+    I = Ideal.span (homogeneousSubmoduleI (minDeg I) I) := by rfl
 
 theorem isSingleDegGen_iff : IsSingleDegGen I ↔ ∃ n : ℕ, ∃ S : Set (MvPolynomial α R),
     S ⊆ (homogeneousSubmodule α R n) ∧ I = Ideal.span S := by
@@ -71,18 +77,12 @@ theorem isSingleDegGen_iff' : IsSingleDegGen I ↔ ∃ S : Set (MvPolynomial α 
     rw [isSingleDegGen_iff]
     use minDeg I
 
-
-@[simp]
-lemma top_singleDegGen : IsSingleDegGen (⊤ : Ideal (MvPolynomial α R)) := by
-  simp [IsSingleDegGen, Submodule.one_eq_span]
-
 theorem isHomogeneous_of_isSingleDegGen (h : IsSingleDegGen I) :
     Ideal.IsHomogeneous (homogeneousSubmodule α R) I := by
   rw [h]
   refine Ideal.homogeneous_span _ _ ?_
   simp [SetLike.IsHomogeneousElem]
   grind
-
 
 lemma homogSubI_strictMono (n : ℕ) {I J : Ideal (MvPolynomial α R)} (hmd : minDeg I = minDeg J)
     (hn : minDeg I = n) (hI : IsSingleDegGen I) (hJ : IsSingleDegGen J) (hIJ : I < J) :
@@ -100,7 +100,6 @@ lemma eq_of_homogSubI_eq {I J : Ideal (MvPolynomial α R)}
     I = J := by
   rw [hI, hJ, h]
 
-
 @[simp]
 lemma homogSubI_span_apply {n m : ℕ} {S : Set (MvPolynomial α R)} (hnm : m ≥ n)
     (h : S ⊆ homogeneousSubmodule α R m) : homogeneousSubmoduleI n (Ideal.span S) =
@@ -110,8 +109,8 @@ lemma homogSubI_span_apply {n m : ℕ} {S : Set (MvPolynomial α R)} (hnm : m �
   · simp only [heq, reduceIte]
     by_cases! hS : ∃ p ∈ S, p ≠ 0
     · suffices minDeg (Ideal.span S) > n by
-        apply Nat.notMem_of_lt_sInf at this
-        simpa using this
+        contrapose! this
+        exact minDeg_le this
       rw [minDeg_homog hS h]
       exact lt_of_le_of_ne' hnm heq.symm
     · simp [Ideal.span_eq_bot.mpr hS]
@@ -146,9 +145,9 @@ theorem minDeg_homog' {S : Set (MvPolynomial α R)}
     have hS : S = ∅ := by grind
     simp [hS]
   refine le_antisymm ?_ ?_
-  · refine Nat.sInf_le ?_
+  · refine minDeg_le ?_
     simp only [ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf, mem_homogeneousSubmodule,
-      Submodule.restrictScalars_mem, and_imp, not_forall, exists_prop, Set.mem_ofPred_eq]
+      Submodule.restrictScalars_mem, and_imp, not_forall, exists_prop]
     obtain ⟨g, hgS, hg⟩ : ∃ g ∈ S, lowestDegree g = sInf (lowestDegree '' S) := by
       change sInf (lowestDegree '' S) ∈ lowestDegree '' S
       refine Nat.sInf_mem ?_
@@ -206,9 +205,9 @@ theorem homogComps_gen_singleDegGen_ideal {I : Ideal (MvPolynomial α R)}
       subst hspan
       exact homogeneousComponent_mem_of_mem hI (Submodule.mem_span_of_mem hf) _
     contrapose! hi
-    refine Nat.sInf_le ?_
+    refine minDeg_le ?_
     simp only [ne_eq, Submodule.eq_bot_iff, Submodule.mem_inf, mem_homogeneousSubmodule,
-      Submodule.restrictScalars_mem, and_imp, not_forall, Set.mem_ofPred_eq]
+      Submodule.restrictScalars_mem, and_imp, not_forall]
     use homogeneousComponent i f
     simp [hi, hif, homogeneousComponent_isHomogeneous]
 
@@ -286,17 +285,6 @@ lemma isSingleDegGen_pow {I : Ideal (MvPolynomial α R)} (h : IsSingleDegGen I) 
   · rename_i n ih
     rw [pow_succ]
     exact isSingleDegGen_mul ih h
-
-@[simp]
-lemma SetLike.mem_homogeneousSubmonoid {ι R S : Type*} [SetLike S R] [AddMonoid ι] [Monoid R]
-    (A : ι → S) [SetLike.GradedMonoid A] {x : R} :
-    x ∈ SetLike.homogeneousSubmonoid A ↔ SetLike.IsHomogeneousElem A x := by
-  simp [SetLike.homogeneousSubmonoid]
-
-@[simp]
-lemma isHomogeneousElem_homogeneousSubmodule {α R : Type*} [CommSemiring R] {x : MvPolynomial α R} :
-    SetLike.IsHomogeneousElem (homogeneousSubmodule α R) x ↔ ∃ n, x.IsHomogeneous n := by
-  simp [SetLike.IsHomogeneousElem]
 
 lemma minDeg_mul_eq_add_minDeg [NoZeroDivisors R]
     {I J : Ideal (MvPolynomial α R)} (hI : IsSingleDegGen I)

@@ -5,15 +5,15 @@ Authors: Noah Walker
 -/
 module
 
-public import Mathlib
-public import SymmetricIdeals.Symmetry.Basic
-public import SymmetricIdeals.Homogeneous.MinimalGenerators
 public import SymmetricIdeals.Homogeneous.SingleDegGen
+public import SymmetricIdeals.Symmetry.Basic
 
 /-!
+Defines the notion of the order type of a monomial (really a finsupp) and associated notions like
+a polynomial being strongly homogeneous and the order types present in a polynomial.
 -/
 
-@[expose] public section
+public section
 
 open MvPolynomial Equiv Rename AddMonoidAlgebra
 
@@ -29,13 +29,14 @@ lemma orderType_zero : orderType (0 : α →₀ ℕ) = ∅ := by
 lemma orderType_empty_iff {d : α →₀ ℕ} : orderType d = ∅ ↔ d = 0 := by
   simp [orderType]
 
+lemma orderType_def (d : α →₀ ℕ) : orderType d = Multiset.map d d.support.val := by rfl
 
-namespace MvPolynomial
 
-def IsStronglyHomogeneous (p : MvPolynomial α R) (a : Multiset ℕ) :=
+def MvPolynomial.IsStronglyHomogeneous (p : MvPolynomial α R) (a : Multiset ℕ) :=
   ∀ ⦃d⦄, p.coeff d ≠ 0 → (orderType d) = a
 
-end MvPolynomial
+lemma isStronglyHomogeneous_iff (p : MvPolynomial α R) (a : Multiset ℕ) :
+    p.IsStronglyHomogeneous a ↔ ∀ ⦃d⦄, p.coeff d ≠ 0 → (orderType d) = a := by rfl
 
 @[simp]
 lemma isStronglyHomogeneous_constant (c : R) :
@@ -102,9 +103,8 @@ lemma mem_orderTypeComponent_iff {p : MvPolynomial α R} {a : Multiset ℕ} :
   simp [orderTypeComponent]
 
 @[simp]
-lemma orderType_mapDomain (σ : Perm α) (d : α →₀ ℕ) : orderType (Finsupp.mapDomain (⇑σ) d) =
-    orderType d := by
-  unfold orderType
+lemma orderType_mapDomain (σ : Perm α) (d : α →₀ ℕ) :
+    orderType (Finsupp.mapDomain (⇑σ) d) = orderType d := by
   let i : (x : α) → x ∈ (Finsupp.mapDomain (⇑σ) d).support.val → α := fun x hx => (Equiv.symm σ) x
   refine Multiset.map_eq_map_of_bij_of_nodup ⇑(Finsupp.mapDomain (⇑σ) d)
       ⇑d (Finsupp.mapDomain (⇑σ) d).support.nodup d.support.nodup i ?_ ?_ ?_ ?_
@@ -132,6 +132,7 @@ lemma perm_mem_orderTypeComponent_of_mem {p : MvPolynomial α R} {a : Multiset �
 
 lemma isSymmetric_orderTypeComponent {a : Multiset ℕ} :
     Rename.IsSymmetric (SetLike.coe (orderTypeComponent α R a)) := by
+  rw [Rename.isSymmetric_iff_forall_perm]
   intro σ p hp
   exact perm_mem_orderTypeComponent_of_mem σ hp
 
@@ -200,7 +201,7 @@ lemma orderTypeComponent_eq_span {a : Multiset ℕ} : orderTypeComponent α R a 
     exact (isStronglyHomogeneous_monomial_iff h0).mpr hd
 
 
-lemma permutation_of_orderType_eq' {n : ℕ} (d e : α →₀ ℕ) (hc : (orderType d).card = n)
+private lemma permutation_of_orderType_eq' {n : ℕ} (d e : α →₀ ℕ) (hc : (orderType d).card = n)
     (hde : orderType d = orderType e) : ∃ σ : Equiv.Perm α, Finsupp.mapDomain σ e = d := by
   classical
   induction n generalizing d e
@@ -288,13 +289,10 @@ lemma permutation_of_orderType_eq' {n : ℕ} (d e : α →₀ ℕ) (hc : (orderT
         · simp [hzd] at hτ
           simp [hzy, hτ]
 
-
-
-
-lemma permutation_of_orderType_eq (d e : α →₀ ℕ) : orderType d = orderType e →
-  ∃ σ : Equiv.Perm α, Finsupp.mapDomain σ e = d := by
-    have hd : (orderType d).card = (orderType d).card := rfl
-    exact permutation_of_orderType_eq' d e hd
+private lemma permutation_of_orderType_eq (d e : α →₀ ℕ) (h : orderType d = orderType e) :
+      ∃ σ : Equiv.Perm α, Finsupp.mapDomain σ e = d := by
+  have hd : (orderType d).card = (orderType d).card := rfl
+  exact permutation_of_orderType_eq' d e hd h
 
 @[simp]
 lemma orderTypeComponent_of_subsingleton [Subsingleton R] (a : Multiset ℕ) :
@@ -338,8 +336,7 @@ lemma exists_symmSpan_monomial_eq_span_orderTypeComponent {a : Multiset ℕ}
     exact hp hpd
   use d
   rw [isStronglyHomogeneous_monomial_iff h10] at hd
-  rw [← hd]
-  exact symmSpan_monomial_eq_span_orderTypeComponent
+  exact hd ▸ symmSpan_monomial_eq_span_orderTypeComponent
 
 lemma isPSI_span_orderTypeComponent (a : Multiset ℕ) :
     IsPrincipalSymmetric (Ideal.span (SetLike.coe (orderTypeComponent α R a))) := by
@@ -348,17 +345,13 @@ lemma isPSI_span_orderTypeComponent (a : Multiset ℕ) :
   simp only [Submodule.eq_bot_iff, not_forall] at h
   obtain ⟨p, hp, hp0⟩ := h
   obtain ⟨d, h⟩ := exists_symmSpan_monomial_eq_span_orderTypeComponent hp0 hp
+  rw [isPSI_iff]
   use (monomial d (1 : R))
-  symm
-  exact h
+  exact h.symm
 
 section DisjointOrderTypes
 
 abbrev orderTypes (p : MvPolynomial α R) := Finset.image orderType p.support
-
-@[simp]
-lemma orderTypes_zero : orderTypes (0 : MvPolynomial α R) = ∅ := by
-  simp
 
 lemma mem_orderTypes_of_coeff_ne_zero {p : MvPolynomial α R} {d : α →₀ ℕ} (h : coeff p d ≠ 0) :
     orderType d ∈ orderTypes p := by
@@ -434,7 +427,7 @@ lemma orderTypes_add_subset {p q : MvPolynomial α R} :
     right
     use d
 
--- these should be removed soon once a mathlib PR gets merged
+-- TODO: these should be removed once mathlib PR #45329 gets merged (update: it has been merged!)
 instance {α β : Type*} [Zero β] : IsZeroApply (α →₀ β) where
   zero_apply a := by simp
 

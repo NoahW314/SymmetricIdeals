@@ -8,9 +8,10 @@ module
 public import Mathlib
 
 /-!
+Basic lemmas about homogeneous ideals.
 -/
 
-@[expose] public section
+public section
 
 open MvPolynomial
 
@@ -37,10 +38,10 @@ theorem span_union_homogeneousComponent_image {S : Set (MvPolynomial α R)} (h :
     exact homogeneousComponent_mem_of_mem hI (Submodule.mem_span_of_mem hg) n
 
 
-open Classical in
 lemma coeff_mul_single_homog {d : α →₀ ℕ} {n : ℕ}
     {f g : MvPolynomial α R} (hd : d.degree = n) (hg : g.IsHomogeneous n) :
     (f * g).coeff d = f.coeff 0 * g.coeff d := by
+  classical
   rw [coeff_mul]
   refine Finset.sum_eq_single_of_mem (0, d) ?_ (fun b hab hbd ↦ ?_)
   · rw [Finset.HasAntidiagonal.mem_antidiagonal, zero_add]
@@ -63,8 +64,7 @@ lemma homogeneousComponent_mul {α R : Type*} [CommSemiring R] {f g : MvPolynomi
     · simp at hx
       simp [← h, ← map_add, hx]
     · grind
-  · symm
-    refine Finset.sum_eq_zero ?_
+  · refine (Finset.sum_eq_zero ?_).symm
     intro b hb
     refine Finset.sum_eq_zero ?_
     simp_all
@@ -114,23 +114,61 @@ lemma mem_span_homogeneousSubmodule {n m : ℕ} {f : MvPolynomial α R} (h : f.I
   refine Submodule.mem_span_of_mem ?_
   simp [isHomogeneous_monomial _ hdm]
 
+-- TODO: upstream
+@[simp]
+lemma homogeneousSubmodule_of_isEmpty [IsEmpty α] (n : ℕ) :
+    homogeneousSubmodule α R n = if n = 0 then 1 else ⊥ := by
+  split_ifs with h
+  · simp [h]
+  · simp only [Submodule.eq_bot_iff, mem_homogeneousSubmodule]
+    intro x hx
+    have hx' := isHomogeneous_of_isEmpty _ _ x
+    contrapose! h
+    exact hx.inj_right hx' h
+
 noncomputable
 abbrev homogeneousSubmoduleI (n : ℕ) (I : Ideal (MvPolynomial α R)) :
   Submodule R (MvPolynomial α R) := (homogeneousSubmodule α R n) ⊓ (Submodule.restrictScalars R I)
 
+@[simp]
+lemma homogSubI_of_isEmpty [IsEmpty α] (n : ℕ) (I : Ideal (MvPolynomial α R)) :
+    homogeneousSubmoduleI n I = if n = 0 then Submodule.restrictScalars R I else ⊥ := by
+  split_ifs with h
+  · simp only [homogeneousSubmoduleI, h, homogeneousSubmodule_of_isEmpty, ↓reduceIte, inf_eq_right]
+    intro x hx
+    simp only [Submodule.mem_one, algebraMap_eq]
+    use x.coeff 0
+    simp [← eq_C_of_isEmpty]
+  · simp [homogeneousSubmoduleI, h]
+
 lemma homogSubI_monotone (n : ℕ) {I J : Ideal (MvPolynomial α R)} (h : I ≤ J) :
     homogeneousSubmoduleI n I ≤ homogeneousSubmoduleI n J := inf_le_inf_left _ h
 
-lemma homogeneousSubmoduleI_zero {n : ℕ} :
+lemma homogSubI_ne_bot_of_ne_bot [Nonempty α] {n m : ℕ} (I : Ideal (MvPolynomial α R)) (hnm : n ≤ m)
+    (h : homogeneousSubmoduleI n I ≠ ⊥) : homogeneousSubmoduleI m I ≠ ⊥ := by
+  inhabit α
+  rw [ne_eq, Submodule.eq_bot_iff] at h ⊢
+  push Not at h ⊢
+  obtain ⟨x, hx, hx0⟩ := h
+  use x * (X default) ^ (m - n)
+  constructor
+  · simp only [Submodule.mem_inf, mem_homogeneousSubmodule, Submodule.restrictScalars_mem]
+    constructor
+    · conv => rhs; rw [show m = n + (m - n) by lia]
+      exact IsHomogeneous.mul hx.1 <| isHomogeneous_X_pow default (m - n)
+    · exact Ideal.mul_mem_right _ _ hx.2
+  · rwa [ne_eq, IsRightRegular.mul_right_eq_zero_iff]
+    exact (isRegular_X_pow _).right
+
+lemma homogSubI_zero {n : ℕ} :
     homogeneousSubmoduleI n (0 : Ideal (MvPolynomial α R)) = 0 := by
   simp [homogeneousSubmoduleI]
 
 @[simp]
-lemma homogeneousSubmoduleI_bot {n : ℕ} :
+lemma homogSubI_bot {n : ℕ} :
     homogeneousSubmoduleI n (⊥ : Ideal (MvPolynomial α R)) = ⊥ := by
   simp [homogeneousSubmoduleI]
 
-open Classical in
 @[simp]
 theorem homogSubI_span (n : ℕ) (S : Set (MvPolynomial α R))
     (h : S ⊆ (homogeneousSubmodule α R n)) :

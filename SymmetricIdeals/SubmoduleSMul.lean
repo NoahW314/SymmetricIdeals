@@ -5,15 +5,13 @@ Authors: Noah Walker
 -/
 module
 
-public import Mathlib
-public import SymmetricIdeals.Symmetry.Basic
 public import SymmetricIdeals.Symmetry.kSymmetric
 
 /-!
 
 -/
 
-@[expose] public section
+public section
 
 variable {R S : Type*} [CommSemiring R] [Semiring S] [Module R S] [SMulCommClass R S S]
   [IsScalarTower R S S]
@@ -41,11 +39,10 @@ lemma pmul_restrict_bij [IsDomain S] (p : S) (hp : p ≠ 0) : Function.Bijective
   convert (pmul_bij p hp)
   rfl
 
-noncomputable
-def pmulEquiv [IsDomain S] (p : S) (M : Submodule R S) (hp : p ≠ 0) :
+private noncomputable def pmulEquiv [IsDomain S] (p : S) (M : Submodule R S) (hp : p ≠ 0) :
     M ≃ₗ[R] (pmul p M) := LinearEquiv.ofBijective _ (pmul_restrict_bij p hp)
 
-lemma rank_eq_pmul_rank [IsDomain S] (p) (hp : p ≠ 0) :
+lemma rank_eq_pmul_rank [IsDomain S] (p : S) (hp : p ≠ 0) :
   Module.finrank R M = Module.finrank R (pmul p M) := LinearEquiv.finrank_eq (pmulEquiv p M hp)
 
 

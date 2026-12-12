@@ -5,43 +5,36 @@ Authors: Noah Walker
 -/
 module
 
-public import Mathlib
-public import SymmetricIdeals.Product.ProductMgs
-public import SymmetricIdeals.PrincipalSymmetric.PsiObstructions
+public import SymmetricIdeals.Homogeneous.MinimalGenerators
+public import SymmetricIdeals.Symmetry.kSymmetric
+
+import SymmetricIdeals.PrincipalSymmetric.PsiObstructions
+import SymmetricIdeals.Product.Monomial
+import SymmetricIdeals.Product.ProductMgs
+import SymmetricIdeals.Symmetry.Homogeneous
 
 /-!
-This module proves that for monomial ideals and ideals in a polynomial ring over a
-  field with two variables, the following three things are equivalent:
+This module proves that for monomial ideals and ideals in a polynomial ring over a field with two
+variables, the following three things are equivalent:
   I is principal, I ^ 2 is a psi, I ^ n is a psi for all n
 -/
 
-@[expose] public section
+public section
 
-variable {α R : Type*} [CommSemiring R] [NoZeroDivisors R] {I : Ideal (MvPolynomial α R)}
+variable {α R : Type*} [CommSemiring R] {I : Ideal (MvPolynomial α R)}
 
 open MvPolynomial Rename Equiv
 attribute [local instance] MvPolynomial.gradedAlgebra
 
-lemma exists_eq_smul_of_dvd (p : MvPolynomial α R) {σ : Perm α} (h : p ∣ σ • p) :
-    ∃ c : R, σ • p = c • p := by
-  by_cases! hp0 : p = 0
-  · simp [hp0]
-  obtain ⟨q, hq⟩ := h
-  have hqd := hq
-  apply_fun totalDegree at hqd
-  rw [totalDegree_mul_of_isDomain hp0, symm_totalDegree p σ,
-    Nat.left_eq_add, totalDegree_eq_zero_iff_eq_C] at hqd
-  · use q.coeff 0
-    rw [smul_eq_C_mul, ← hqd, mul_comm, hq]
-  · contrapose hp0
-    rw [hp0, mul_zero] at hq
-    exact (smul_eq_zero_iff_eq σ).mp hq
+section NoZeroDivisors
+
+variable [NoZeroDivisors R]
 
 lemma mgs_eq_one_iff_kSymmetric (hI : IsSymmetric (SetLike.coe I))
     (hIB : I ≠ ⊥) : minGenSize I = 1 ↔ ∃ p, kSymmetric p ∧ I = symmSpan {p} := by
   constructor
   · intro h
-    unfold minGenSize at h
+    rw [mgs_def] at h
     have hinf : (Finset.card '' {S | 0 ∉ S ∧ I = Ideal.span (SetLike.coe S)}).Nonempty := by
       contrapose! h
       simp [h]
@@ -56,9 +49,11 @@ lemma mgs_eq_one_iff_kSymmetric (hI : IsSymmetric (SetLike.coe I))
       · exact this
       · rw [hSI]
         exact (symmSpan_eq_span_of_kSymmetric this).symm
+    rw [kSymmetric_iff]
     intro σ
-    refine exists_eq_smul_of_dvd p ?_
+    refine exists_eq_smul_of_dvd_of_noZeroDivisors p ?_
     rw [← Ideal.mem_span_singleton, ← hSI]
+    rw [isSymmetric_iff_forall_perm] at hI
     refine hI σ _ ?_
     simp [hSI]
   · intro h
@@ -74,6 +69,7 @@ lemma mgs_eq_one_iff_kSymmetric (hI : IsSymmetric (SetLike.coe I))
         · simp only [hpI, Finset.coe_singleton]
           exact symmSpan_eq_span_of_kSymmetric hp
       · simp
+    rw [mgs_def]
     refine le_antisymm (Nat.sInf_le hpS) <| le_csInf ?_ ?_
     · use 1
     intro n hn
@@ -87,7 +83,9 @@ lemma mgs_eq_one_iff_kSymmetric (hI : IsSymmetric (SetLike.coe I))
 
 lemma mgs_eq_one_iff_kSymmetric' {p : MvPolynomial α R} {n : ℕ} (hp : p.IsHomogeneous n)
     (hp0 : p ≠ 0) : minGenSize (symmSpan {p}) = 1 ↔ kSymmetric p := by
-  have hps : IsPrincipalSymmetric (symmSpan {p}) := by use p
+  have hps : IsPrincipalSymmetric (symmSpan {p}) := by
+    rw [isPSI_iff]
+    use p
   rw [mgs_eq_one_iff_kSymmetric (isSymmetric_of_isPSI hps)]
   · constructor
     · intro ⟨q, hq, hpq⟩
@@ -115,14 +113,6 @@ lemma mgs_eq_one_iff_kSymmetric' {p : MvPolynomial α R} {n : ℕ} (hp : p.IsHom
       use p
   · rwa [ne_eq, symmSpan_eq_bot_iff]
 
-omit [NoZeroDivisors R] in
-@[simp]
-lemma pow_bot_isPSI (n : ℕ) : IsPrincipalSymmetric ((⊥ : Ideal (MvPolynomial α R)) ^ n) := by
-  by_cases hn : n = 0
-  · simp [hn]
-  rw [← Ideal.zero_eq_bot, zero_pow hn]
-  simp
-
 lemma pow_isPSI_of_mgs_one (hI : IsSymmetric (SetLike.coe I))
     (h : minGenSize I = 1) (n : ℕ) : IsPrincipalSymmetric (I ^ n) := by
   by_cases hIB : I = ⊥
@@ -130,8 +120,10 @@ lemma pow_isPSI_of_mgs_one (hI : IsSymmetric (SetLike.coe I))
     exact pow_bot_isPSI n
   · rw [mgs_eq_one_iff_kSymmetric hI hIB] at h
     obtain ⟨p, hp, hpI⟩ := h
-    rw [hpI, symmSpan_pow_of_kSymmetric hp]
+    rw [hpI, symmSpan_pow_of_kSymmetric hp, isPSI_iff]
     use p ^ n
+
+end NoZeroDivisors
 
 section CommRing
 
@@ -147,7 +139,7 @@ theorem pow_monomial_isPSI_tfae (hI : IsSingleDegGen I)
     by_cases! hR : Subsingleton R
     · simp [Subsingleton.allEq I ⊥] at hIB
     intro h
-    simp only [pow_two, monomialProduct_Psi hIm hIm hIp hIp hI hI hIB hIB, or_self] at h
+    simp only [pow_two, monomialProd_isPSI_iff hIm hIm hIp hIp hI hI hIB hIB, or_self] at h
     obtain ⟨d, hk, hI⟩ := h
     simp [hI, mgs_eq_one_iff_kSymmetric' (isHomogeneous_monomial (1 : R) rfl), hk]
   tfae_have 3 -> 1 := pow_isPSI_of_mgs_one (isSymmetric_of_isPSI hIp)
@@ -166,7 +158,8 @@ theorem pow_monomial_isPSI_tfae' {d : α →₀ ℕ} :
     unfold symmSpan; congr;
     ext e; simp only [mem_symmSet_singleton, Set.mem_image, Set.mem_range,
       exists_exists_eq_and, symmAct_def, rename_monomial]
-  · use (monomial d 1)
+  · rw [isPSI_iff]
+    use (monomial d 1)
   · rwa [ne_eq, symmSpan_eq_bot_iff]
 
 end CommRing
@@ -209,7 +202,7 @@ theorem isPSI_pow_tfae {I : Ideal (MvPolynomial α R)} (hI : IsSingleDegGen I)
     simp only [ge_iff_le, mgs_eq_one_iff_kSymmetric (isSymmetric_of_isPSI hIp) hIB,
       forall_exists_index]
     intro m h
-    obtain ⟨p, hp, hpI⟩ := exists_homog_eq_symmSpan_of_isPSI hI hIp
+    obtain ⟨p, hp, hpI⟩ := exists_homog_gen_of_isPSI_isSingleDegGen hI hIp
     suffices kSymmetric p by use p
     specialize h (max m (Nat.card α).factorial) (le_max_left _ _)
     apply mgs_le_factorial_of_isPSI at h
@@ -227,7 +220,8 @@ theorem isPSI_pow_tfae' {p : MvPolynomial α R} {i : ℕ} (hp : p.IsHomogeneous 
   by_cases! hp0 : p = 0
   · simp [hp0]
   rw [← mgs_eq_one_iff_kSymmetric' hp hp0]
-  exact isPSI_pow_tfae (isSingleDegGen_symmSpan hp) (by use p) <| symmSpan_eq_bot_iff.not.mpr hp0
+  exact isPSI_pow_tfae (isSingleDegGen_symmSpan hp) (by rw [isPSI_iff]; use p)
+    <| symmSpan_eq_bot_iff.not.mpr hp0
 
 theorem isPSI_mul_iff_mgs_eq_one {I J : Ideal (MvPolynomial (Fin 2) R)}
     (hI : IsSingleDegGen I) (hJ : IsSingleDegGen J)
@@ -241,7 +235,7 @@ theorem isPSI_mul_iff_mgs_eq_one {I J : Ideal (MvPolynomial (Fin 2) R)}
     simp only [Nat.card_eq_fintype_card, Fintype.card_fin, Nat.factorial_two] at hIJ
     suffices 3 ≤ minGenSize (I * J) by omega
     have hIp2 := hIp
-    obtain ⟨p, hp, hIp⟩ := exists_homog_eq_symmSpan_of_isPSI hI hIp
+    obtain ⟨p, hp, hIp⟩ := exists_homog_gen_of_isPSI_isSingleDegGen hI hIp
     rw [hIp]
     apply le_trans ?_ (max_mgs_le_mgs_prod hp ?_ hJ hJB)
     · have := mgs_pos hJB
@@ -257,8 +251,8 @@ theorem isPSI_mul_iff_mgs_eq_one {I J : Ideal (MvPolynomial (Fin 2) R)}
       simpa only [hmgs, or_false] using h
     · rw [mgs_eq_one_iff_kSymmetric (isSymmetric_of_isPSI hIp) hIB] at hmgs
       obtain ⟨p, hpk, hp⟩ := hmgs
-      obtain ⟨q, hq⟩ := hJp
-      rw [hp, hq, mul_symmSpan_of_kSymmetric hpk]
+      obtain ⟨q, hq⟩ := isPSI_iff.mp hJp
+      rw [hp, hq, mul_symmSpan_of_kSymmetric hpk, isPSI_iff]
       use p * q
 
 theorem isPSI_mul_iff_mgs_eq_one' {p q : MvPolynomial (Fin 2) R} {n m : ℕ}
@@ -270,7 +264,7 @@ theorem isPSI_mul_iff_mgs_eq_one' {p q : MvPolynomial (Fin 2) R} {n m : ℕ}
   · simp [hq0]
   rw [← mgs_eq_one_iff_kSymmetric' hp hp0, ← mgs_eq_one_iff_kSymmetric' hq hq0]
   refine isPSI_mul_iff_mgs_eq_one (isSingleDegGen_symmSpan hp) (isSingleDegGen_symmSpan hq)
-    (by use p) (by use q) ?_ ?_
+    (by rw [isPSI_iff]; use p) (by rw [isPSI_iff]; use q) ?_ ?_
   · rwa [ne_eq, symmSpan_eq_bot_iff]
   · rwa [ne_eq, symmSpan_eq_bot_iff]
 
@@ -300,7 +294,7 @@ theorem isPSI_pow_finTwo_tfae' {p : MvPolynomial (Fin 2) R} {i : ℕ} (hp : p.Is
   by_cases! hp0 : p = 0
   · simp [hp0]
   rw [← mgs_eq_one_iff_kSymmetric' hp hp0]
-  refine isPSI_pow_finTwo_tfae (isSingleDegGen_symmSpan hp) (by use p) ?_
+  refine isPSI_pow_finTwo_tfae (isSingleDegGen_symmSpan hp) (by rw [isPSI_iff]; use p) ?_
   rwa [ne_eq, symmSpan_eq_bot_iff]
 
 end Field

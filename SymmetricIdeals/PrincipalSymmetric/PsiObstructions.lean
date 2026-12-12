@@ -5,16 +5,16 @@ Authors: Noah Walker
 -/
 module
 
-public import Mathlib
-public import SymmetricIdeals.Homogeneous.GradedMinimalGenerators
-public import SymmetricIdeals.Symmetry.Basic
-public import SymmetricIdeals.Symmetry.Homogeneous
+public import SymmetricIdeals.Homogeneous.MinimalGenerators
 public import SymmetricIdeals.PrincipalSymmetric.OrderType
 
+import SymmetricIdeals.Symmetry.Homogeneous
+
 /-!
+Develop some obstructions to a symmetric ideal being a principal symmetric ideal.
 -/
 
-@[expose] public section
+public section
 
 open MvPolynomial Rename Equiv
 
@@ -40,11 +40,10 @@ lemma evalOne_smul {p : MvPolynomial α R} {c : R} : evalOne (c • p) = c * eva
 
 lemma evalOne_eq_zero_of_mem_symmSpan {S : Set (MvPolynomial α R)} (h : ∀ q ∈ S, evalOne q = 0)
     {p : MvPolynomial α R} (hp : p ∈ symmSpan S) : evalOne p = 0 := by
-  rw [symmSpan, symmSet, Ideal.mem_span] at hp
+  rw [symmSpan, Ideal.mem_span] at hp
   refine hp (RingHom.ker evalOne) ?_
   intro f
-  simp only [Set.mem_iUnion, Set.mem_image, SetLike.mem_coe, RingHom.mem_ker, forall_exists_index,
-    and_imp]
+  simp only [mem_symmSet, SetLike.mem_coe, RingHom.mem_ker, forall_exists_index, and_imp]
   intro σ q hq hf
   subst hf
   rw [evalOne_perm σ, h q hq]
@@ -67,7 +66,8 @@ theorem symmSpan_lt_span_orderTypeComponent {p : MvPolynomial α R} {a : Multise
     rwa [hms]
   constructor
   · refine Submodule.mem_span_of_mem ?_
-    simp [orderTypeComponent, IsStronglyHomogeneous, hp hd0]
+    rw [isStronglyHomogeneous_iff] at hp
+    simp [mem_orderTypeComponent_iff, isStronglyHomogeneous_monomial_iff, hp hd0]
   contrapose hd0
   apply evalOne_eq_zero_of_mem_symmSpan at hd0
   · simp at hd0
@@ -76,8 +76,11 @@ theorem symmSpan_lt_span_orderTypeComponent {p : MvPolynomial α R} {a : Multise
 lemma minDeg_stronglyHomogeneous_symmSpan {p : MvPolynomial α R} {a : Multiset ℕ}
     (hp : p.IsStronglyHomogeneous a) (hp0 : p ≠ 0) :
     minDeg (symmSpan {p}) = minDeg (Ideal.span (SetLike.coe (orderTypeComponent α R a))) := by
-  rw [minDeg_symmSpan (isHomogeneous_of_isStronglyHomogeneous _ hp) hp0,
-    minDeg_orderTypeComponent (by use p; constructor <;> assumption)]
+  rw [minDeg_symmSpan (isHomogeneous_of_isStronglyHomogeneous _ hp) hp0, minDeg_orderTypeComponent]
+  use p
+  constructor
+  · rwa [mem_orderTypeComponent_iff]
+  · exact hp0
 
 lemma mem_span_symmSet_of_homog {n : ℕ} {f p : MvPolynomial α R} (hf : f.IsHomogeneous n)
     (hp : p.IsHomogeneous n) (h : p ∈ symmSpan {f}) : p ∈ Submodule.span R (symmSet {f}) := by
@@ -232,7 +235,7 @@ theorem not_psi_of_nonzero_disjoint_orderTypes [NoZeroDivisors R]
     (hp₂z : evalOne p₂ ≠ 0) (h : Disjoint (orderTypes p₁) (orderTypes p₂))
     (hIp₁ : p₁ ∈ I) (hIp₂ : p₂ ∈ I) : ¬IsPrincipalSymmetric I := by
   by_contra hpsi
-  obtain ⟨f, hf, hpsi⟩ := exists_homog_gen_of_psi_isSingleDegGen hI hpsi
+  obtain ⟨f, hf, hpsi⟩ := exists_homog_gen_of_isPSI_isSingleDegGen hI hpsi
   rw [hpsi] at hIp₁ hIp₂
   obtain ⟨p₁', q₁, hs₁, hoe₁, hod₁, he₁⟩ := split_orderTypes hf hp₁ hIp₁
   obtain ⟨p₂', q₂, hs₂, hoe₂, hod₂, he₂⟩ := split_orderTypes hf hp₂ hIp₂
@@ -289,13 +292,13 @@ section Finite
 variable [Finite α]
 
 lemma symmSet_finite_of_finite (f : MvPolynomial α R) : (symmSet {f}).Finite := by
-  simp only [symmSet, Set.image_singleton, Set.iUnion_singleton_eq_range]
+  simp only [symmSet_def, Set.image_singleton, Set.iUnion_singleton_eq_range]
   exact Set.finite_range _
 
 lemma mgs_le_factorial_of_isPSI (h : IsPrincipalSymmetric I) :
     minGenSize I ≤ (Nat.card α).factorial := by
   classical
-  obtain ⟨f, h⟩ := h
+  obtain ⟨f, h⟩ := isPSI_iff.mp h
   by_cases hf0 : f = 0
   · simp_all
   have := (symmSet_finite_of_finite f).fintype
@@ -309,6 +312,7 @@ lemma mgs_le_factorial_of_isPSI (h : IsPrincipalSymmetric I) :
     rw [← Classical.choose_spec (mem_symmSet_singleton.mp hg),
       ← Classical.choose_spec (mem_symmSet_singleton.mp hg'), h]
   refine le_trans ?_ hc
+  rw [mgs_def]
   refine Nat.sInf_le ?_
   simp only [Set.mem_image, Set.mem_ofPred_eq]
   use (symmSet {f}).toFinset
@@ -317,7 +321,6 @@ lemma mgs_le_factorial_of_isPSI (h : IsPrincipalSymmetric I) :
     · simp [zero_notMem_symmSet_of_ne_zero hf0]
     · simp [h]
   · rfl
-
 
 lemma mgs_le_finrank_orderTypeComponent_sub_one {R : Type*} [Field R]
     {p : MvPolynomial α R} {a : Multiset ℕ}
