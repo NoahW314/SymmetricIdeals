@@ -115,7 +115,7 @@ private theorem mgs_ge_finrank (h : IsSingleDegGen I) : minGenSize I ≥
   obtain ⟨S, ⟨hsz, hspan⟩, hcard⟩ := hmgs
   rw [← hcard, ge_iff_le]
   let S' := Finset.image (homogeneousComponent (minDeg I)) S
-  have hhcS : ∀ p : S', ∃ q : S, (homogeneousComponent (minDeg I)) q = p.1 := by
+  have hhcS : ∀ p : S', ∃ q : S, (homogeneousComponent (minDeg I)) q = p.val := by
       intro ⟨p, hp⟩
       rw [Finset.mem_image] at hp
       obtain ⟨q, hq, hqp⟩ := hp

@@ -48,7 +48,7 @@ lemma symmSpan_eq_span_orderTypeComponent {p : MvPolynomial α R} {a : Multiset 
 
 lemma le_symmSpan_of_le_sup_symmSpan {S : Finset (Multiset ℕ)} {a : S} {g : S → MvPolynomial α R}
     (hdis : ∀ a b : S, a ≠ b → Disjoint (orderTypes (g a)) (orderTypes (g b)))
-    (hag : orderTypes (g a) = {a.1}) (hgh : ∀ b, (g b).IsHomogeneous (a.1.sum))
+    (hag : orderTypes (g a) = {a.val}) (hgh : ∀ b, (g b).IsHomogeneous (a.val.sum))
     (h : Ideal.span (orderTypeComponent α R a) ≤ ⨆ b, symmSpan {g b}) :
     Ideal.span (orderTypeComponent α R a) ≤ symmSpan {g a} := by
   rw [Ideal.span_le]
@@ -61,7 +61,7 @@ lemma le_symmSpan_of_le_sup_symmSpan {S : Finset (Multiset ℕ)} {a : S} {g : S 
   apply h at hp
   have hp : p ∈ ⨆ b, Submodule.span R (symmSet {g b}) := by
     have hb : ∀ b, Submodule.span R (symmSet {g b}) =
-        homogeneousSubmoduleI a.1.sum (Ideal.span (symmSet {g b})) := by
+        homogeneousSubmoduleI a.val.sum (Ideal.span (symmSet {g b})) := by
       intro b
       exact (homogSubI_span _ _ <| symmSet_subset_homogSub_of_isHomogeneous (hgh b)).symm
     simp_rw [hb]
@@ -128,14 +128,14 @@ theorem isStronglyHomogeneous_of_monomial_ideal {p : MvPolynomial α R} (n : ℕ
       rw [mem_support_iff] at hd'
       exact mem_orderTypes_of_coeff_ne_zero hd'
     nth_rw 2 [show monomial d (p.coeff d) = if orderType d =
-      (⟨orderType d, hd⟩ : orderTypes p).1 then monomial d (p.coeff d) else 0 by simp]
+      (⟨orderType d, hd⟩ : orderTypes p).val then monomial d (p.coeff d) else 0 by simp]
     exact Finset.sum_eq_single_of_mem _ (Finset.mem_univ _) (by grind)
   have hgsh : ∀ a, IsStronglyHomogeneous (g a) a := by
     intro a
     rw [isStronglyHomogeneous_iff]
     intro d hd
-    simp only [coeff_sum, coeff_monomial, Finset.sum_ite_eq', Finset.mem_filter, mem_support_iff,
-      ne_eq, ite_eq_right_iff, and_imp, Classical.not_imp, g] at hd
+    simp only [AddMonoidAlgebra.coeff_sum, sum_apply, coeff_monomial, Finset.sum_ite_eq,
+      Finset.mem_filter, mem_support_iff, ne_eq, ite_eq_right_iff, and_imp, not_imp, g] at hd
     exact hd.2.1
   have hmdp : ∀ a ∈ orderTypes p, minDeg (symmSpan {p}) = a.sum := by
     intro a ha
@@ -143,7 +143,7 @@ theorem isStronglyHomogeneous_of_monomial_ideal {p : MvPolynomial α R} (n : ℕ
     exact mem_orderTypes_isHomogeneous hp ha
   have hgh : ∀ a, (g a).IsHomogeneous (minDeg (symmSpan {p})) := by
     intro a
-    rw [hmdp a a.2]
+    rw [hmdp a a.property]
     exact isHomogeneous_of_isStronglyHomogeneous a (hgsh a)
   have hgz : ∀ a, g a ≠ 0 := by
     intro ⟨a, ha⟩
@@ -174,14 +174,14 @@ theorem isStronglyHomogeneous_of_monomial_ideal {p : MvPolynomial α R} (n : ℕ
     simp [mem_ideal_span_monomial_image, hpI d hd]
   have hgot : ∀ a, symmSpan {g a} = Ideal.span (orderTypeComponent α R a) := by
     intro a
-    apply span_orderTypeComponent_le_symmSpan a.2 at hm
+    apply span_orderTypeComponent_le_symmSpan a.property at hm
     simp_rw [hgp] at hm
     apply le_trans' symmSpan_sum_le_sup_symmSpan at hm
     apply le_symmSpan_of_le_sup_symmSpan hgd at hm
     · exact le_antisymm (symmSpan_le_span_orderTypeComponent <| hgsh a) hm
     · rw [orderTypes_singleton_iff_isStronglyHomogeneous (hgz a)]
       exact hgsh a
-    · rwa [← hmdp a.1 a.2]
+    · rwa [← hmdp a.val a.property]
   have hgeo : ∀ a, evalOne (g a) ≠ 0 := by
     intro a
     specialize hgot a

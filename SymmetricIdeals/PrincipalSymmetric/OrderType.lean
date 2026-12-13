@@ -41,8 +41,7 @@ lemma isStronglyHomogeneous_iff (p : MvPolynomial α R) (a : Multiset ℕ) :
 @[simp]
 lemma isStronglyHomogeneous_constant (c : R) :
     IsStronglyHomogeneous (C c : MvPolynomial α R) ∅ := by
-  classical simp only [IsStronglyHomogeneous, coeff_C, ne_eq, ite_eq_right_iff, Classical.not_imp,
-    Multiset.empty_eq_zero, and_imp, forall_eq', orderType_zero, implies_true]
+  classical simp [IsStronglyHomogeneous, coeff_C]
 
 @[simp]
 lemma isStronglyHomogeneous_one : IsStronglyHomogeneous (1 : MvPolynomial α R) 0 := by
@@ -74,7 +73,7 @@ lemma isHomogeneous_of_isStronglyHomogeneous {p : MvPolynomial α R} (a : Multis
 lemma isStronglyHomogeneous_add {p q : MvPolynomial α R} (a : Multiset ℕ)
     (hp : IsStronglyHomogeneous p a) (hq : IsStronglyHomogeneous q a) :
     IsStronglyHomogeneous (p + q) a := by
-  simp_all only [IsStronglyHomogeneous, coeff_add, Finsupp.add_apply]
+  simp_all only [IsStronglyHomogeneous, coeff_add, add_apply]
   grind [zero_add]
 
 @[simp]
@@ -84,7 +83,7 @@ lemma isStronglyHomogeneous_zero (a : Multiset ℕ) :
 
 lemma isStronglyHomogeneous_smul (a : Multiset ℕ) (c : R) {p : MvPolynomial α R}
     (h : IsStronglyHomogeneous p a) : IsStronglyHomogeneous (c • p) a := by
-  simp only [IsStronglyHomogeneous, ne_eq, AddMonoidAlgebra.coeff_smul, Finsupp.smul_apply,
+  simp only [IsStronglyHomogeneous, ne_eq, AddMonoidAlgebra.coeff_smul, smul_apply,
     smul_eq_mul] at ⊢ h
   intro d hd
   by_cases! hdp : coeff p d = 0
@@ -331,9 +330,7 @@ lemma exists_symmSpan_monomial_eq_span_orderTypeComponent {a : Multiset ℕ}
   obtain ⟨d, hpd⟩ := hp0
   have hd : IsStronglyHomogeneous (monomial d (1 : R)) a := by
     intro e he
-    classical simp only [coeff_monomial, ne_eq, ite_eq_right_iff, Classical.not_imp] at he
-    rw [← he.1]
-    exact hp hpd
+    classical simp_all [hp hpd]
   use d
   rw [isStronglyHomogeneous_monomial_iff h10] at hd
   exact hd ▸ symmSpan_monomial_eq_span_orderTypeComponent
@@ -423,16 +420,9 @@ lemma orderTypes_add_subset {p q : MvPolynomial α R} :
   by_cases! hdz : coeff p d ≠ 0
   · left
     use d
-  · rw [Finsupp.add_apply, hdz, zero_add] at hdc
+  · rw [add_apply, hdz, zero_add] at hdc
     right
     use d
-
--- TODO: these should be removed once mathlib PR #45329 gets merged (update: it has been merged!)
-instance {α β : Type*} [Zero β] : IsZeroApply (α →₀ β) where
-  zero_apply a := by simp
-
-instance {α β : Type*} [AddZeroClass β] : IsAddApply (α →₀ β) where
-  add_apply f g a := by simp
 
 lemma orderTypes_sum_subset {X : Type*} {s : Finset X} {f : X → MvPolynomial α R} :
     orderTypes (∑ x ∈ s, f x) ⊆ s.biUnion (fun x ↦ orderTypes (f x)) := by
@@ -463,7 +453,7 @@ lemma orderTypes_add {p q : MvPolynomial α R} (h : Disjoint (orderTypes p) (ord
     rw [← hds]
     refine mem_orderTypes_of_coeff_ne_zero ?_
     contrapose! hsq
-    rw [Finsupp.add_apply, hsq, add_zero]
+    rw [add_apply, hsq, add_zero]
     exact hdp
   · exact hds
 
@@ -565,7 +555,7 @@ variable {R : Type*} [CommRing R]
 lemma orderTypes_sub_subset {p q : MvPolynomial α R} (h : orderTypes p ⊆ orderTypes q) :
     orderTypes (q - p) ⊆ orderTypes q := by
   intro s hs
-  simp only [Finset.mem_image, mem_support_iff, coeff_sub, ne_eq] at hs
+  simp only [Finset.mem_image, mem_support_iff, coeff_sub, ne_eq, sub_apply] at hs
   obtain ⟨d, hdpq, hs⟩ := hs
   by_cases hd : coeff p d = 0
   · simp only [Finset.mem_image, mem_support_iff, ne_eq]

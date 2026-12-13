@@ -105,7 +105,7 @@ lemma orderTypes_sum_subset' {φ : Equiv.Perm α →₀ R} {g : MvPolynomial α 
 
 lemma orderTypes_sum_support_eq_orderTypes_finsupp_sum {f p : MvPolynomial α R}
     {c : Perm α →₀ R} (h : (c.sum (fun i a ↦ a • i • f)) = p) :
-    orderTypes (∑ d : f.support with orderType d.1 ∈ orderTypes p, (monomial d.1) (f.coeff d)) =
+    orderTypes (∑ d : f.support with orderType d.val ∈ orderTypes p, (monomial d.val) (f.coeff d)) =
     orderTypes p := by
   classical
   ext s
@@ -116,7 +116,7 @@ lemma orderTypes_sum_support_eq_orderTypes_finsupp_sum {f p : MvPolynomial α R}
     obtain ⟨x, hxS, hx⟩ := Finset.exists_ne_zero_of_sum_ne_zero hd
     simp only [ne_eq, ite_eq_right_iff, Classical.not_imp] at hx
     simpa only [Finset.univ_eq_attach, Finset.mem_filter, Finset.mem_attach, true_and,
-      hx.1, hs] using hxS
+      ← hx.1, hs] using hxS
   · intro hs
     simp only [Finset.mem_image, mem_support_iff, coeff_sum, coeff_monomial, ne_eq]
     have hs2 := hs
@@ -185,11 +185,11 @@ lemma split_orderTypes {f p : MvPolynomial α R} {n : ℕ} (hf : f.IsHomogeneous
   have hfp := mem_span_symmSet_of_homog hf hp h
   rw [symmSet_singleton_eq_range, Finsupp.mem_span_range_iff_exists_finsupp] at hfp
   obtain ⟨c, hc⟩ := hfp
-  let S := {d : f.support | orderType d.1 ∈ orderTypes p}
+  let S := {d : f.support | orderType d.val ∈ orderTypes p}
   have hfpq : f = (∑ d ∈ S, monomial d (f.coeff d)) + (f - (∑ d ∈ S, monomial d (f.coeff d))) := by
     ring
   use ∑ d ∈ S, monomial d (f.coeff d), f - (∑ d ∈ S, monomial d (f.coeff d))
-  have hotp : orderTypes (∑ d ∈ S.toFinset, (monomial d.1) (f.coeff d)) = orderTypes p := by
+  have hotp : orderTypes (∑ d ∈ S.toFinset, (monomial d.val) (f.coeff d)) = orderTypes p := by
     simp only [Set.toFinset_ofPred, S]
     exact orderTypes_sum_support_eq_orderTypes_finsupp_sum hc
   constructor
@@ -197,14 +197,14 @@ lemma split_orderTypes {f p : MvPolynomial α R} {n : ℕ} (hf : f.IsHomogeneous
   constructor
   · exact hotp
   have hpq : Disjoint (orderTypes p)
-      (orderTypes (f - ∑ d ∈ S.toFinset, (monomial d.1) (f.coeff d))) := by
+      (orderTypes (f - ∑ d ∈ S.toFinset, (monomial d.val) (f.coeff d))) := by
     rw [← Finset.disjoint_coe, ← Set.subset_compl_iff_disjoint_right]
     intro s
     simp only [orderTypes, Finset.coe_image, Set.mem_image, SetLike.mem_coe, mem_support_iff, ne_eq,
-      Set.mem_compl_iff, coeff_sub, not_exists, not_and, forall_exists_index, and_imp]
+      Set.mem_compl_iff, AddMonoidAlgebra.coeff_sub, AddMonoidAlgebra.coeff_sum, sub_apply,
+      sum_apply, coeff_monomial, not_exists, not_and, forall_exists_index, and_imp]
     intro d hdc hd e he
     contrapose he
-    rw [coeff_sum]
     by_cases! hef : e ∈ f.support
     · have hef2 : ⟨e, hef⟩ ∈ S := by
         unfold S

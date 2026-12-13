@@ -121,7 +121,7 @@ lemma pmul_isSingleDegGen_iff {p : MvPolynomial α R} {I : Ideal (MvPolynomial �
       obtain ⟨q, _, hg⟩ := hg
       use q
       exact hg.symm
-    use Set.range (fun g : S => Classical.choose (hSp g.1 g.2))
+    use Set.range (fun g : S => Classical.choose (hSp g.val g.property))
     constructor
     · intro q
       simp only [Set.mem_range, Subtype.exists, SetLike.mem_coe, mem_homogeneousSubmodule,
@@ -250,7 +250,7 @@ omit [Finite α] in
 private lemma aux_span_eq_pmul_gcd_span [DecidableEq (MvPolynomial α R)]
     (s : Finset (MvPolynomial α R)) :
     Ideal.span s = pmul (s.val.gcd) (Ideal.span (SetLike.coe (Finset.image
-    (fun g : s ↦ Classical.choose (Multiset.gcd_dvd g.2)) Finset.univ))) := by
+    (fun g : s ↦ Classical.choose (Multiset.gcd_dvd g.property)) Finset.univ))) := by
   rw [pmul, LinearMap.map_span]
   congr
   ext g
@@ -336,7 +336,7 @@ public theorem max_mgs_le_mgs_prod {p : MvPolynomial α R} {n : ℕ} {J : Ideal 
     refine isHomogeneous_of_dvd_isHomogeneous (n := minDeg J) (hT ?_) hg0 (Multiset.gcd_dvd hg)
     simpa [hg0] using hg
   let S' := Finset.image (fun g : (T \ {0} : Finset (MvPolynomial α R)) ↦
-    Classical.choose (Multiset.gcd_dvd g.2)) Finset.univ
+    Classical.choose (Multiset.gcd_dvd g.property)) Finset.univ
   have hJS : J = pmul f (Ideal.span S') := by
     rw [hTJ]
     exact aux_span_eq_pmul_gcd_span (T \ {0})

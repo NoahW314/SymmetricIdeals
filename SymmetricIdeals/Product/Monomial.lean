@@ -122,12 +122,8 @@ public theorem monomialProd_isPSI_iff {R : Type*} [CommRing R] [NoZeroDivisors R
   obtain ⟨i, ha⟩ := ha
   obtain ⟨y, hm⟩ := hm
   obtain ⟨j, hb⟩ := hb
-  have hax0 : a x ≠ 0 := by
-    rw [hn]
-    exact Nat.sSup_range_ne_zero ha0
-  have hby0 : b y ≠ 0 := by
-    rw [hm]
-    exact Nat.sSup_range_ne_zero hb0
+  have hax0 : a x ≠ 0 := hn ▸ Nat.sSup_range_ne_zero ha0
+  have hby0 : b y ≠ 0 := hm ▸ Nat.sSup_range_ne_zero hb0
   have hxi : x ≠ i := by
     contrapose ha
     rwa [← ha]
@@ -157,7 +153,7 @@ public theorem monomialProd_isPSI_iff {R : Type*} [CommRing R] [NoZeroDivisors R
       rw [Multiset.le_iff_subset hnodup]
       intro z
       simp only [Multiset.mem_filter]
-      simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.mapDomain_equiv_apply, symm_swap,
+      simp only [FunLike.coe_add, Pi.add_apply, Finsupp.mapDomain_equiv_apply, symm_swap,
         Finset.mem_val, Finsupp.mem_support_iff, ne_eq, Nat.add_eq_zero_iff, not_and, and_imp]
       intro haz hac
       constructor
@@ -187,15 +183,8 @@ public theorem monomialProd_isPSI_iff {R : Type*} [CommRing R] [NoZeroDivisors R
     · push Not
       use x
       right
-      simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.mapDomain_equiv_apply, symm_swap,
-        Multiset.mem_filter, Finset.mem_val, Finsupp.mem_support_iff, swap_apply_left, ne_eq,
-        Nat.add_eq_zero_iff, not_and, Nat.add_left_cancel_iff]
-      constructor
-      · simp [c, hσx, hσi, hm, hb.symm]
-      · simp only [hσx, Finsupp.mapDomain_equiv_apply, Multiset.mem_filter, Finset.mem_val,
-          Finsupp.mem_support_iff, Finsupp.coe_add, Pi.add_apply, ne_eq, Nat.add_eq_zero_iff, hby0,
-          and_false, not_false_eq_true, Nat.add_left_cancel_iff, true_and, c]
-        rw [← Finsupp.mapDomain_equiv_apply, hσx]
+      simp
+      simp [c, hσx, hσi, hm, hb.symm, hax0]
     · exact Multiset.Nodup.filter _ (a + Finsupp.mapDomain (⇑(swap x i)) c).support.nodup
     · exact Multiset.Nodup.filter _ (a + c).support.nodup
   · rw [← mul_one 1, ← monomial_mul_monomial, haI, hbJ]
@@ -204,5 +193,5 @@ public theorem monomialProd_isPSI_iff {R : Type*} [CommRing R] [NoZeroDivisors R
     refine Submodule.mul_mem_mul mem_symmSpan_self ?_
     simp only [← Finsupp.mapDomain_comp, c]
     apply mem_symmSpan_monomial ((swap x i) * σ)
-  · rw [hmdp]; exact isHomogeneous_monomial _ rfl
-  · rw [hmdp2]; exact isHomogeneous_monomial _ rfl
+  · exact hmdp ▸ isHomogeneous_monomial _ rfl
+  · exact hmdp2 ▸ isHomogeneous_monomial _ rfl

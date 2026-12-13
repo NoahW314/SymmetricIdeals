@@ -238,7 +238,10 @@ lemma span_isSymmetric {S : Set (MvPolynomial α R)} (h : IsSymmetric S) :
     IsSymmetric (SetLike.coe (Ideal.span S)) := by
   rw [isSymmetric_iff_rename_map_eq]
   intro σ
-  conv => rhs; rw [← rename_isSymmetric h (σ := σ), ← Ideal.map_span]
+  -- TODO: I think this will be fixed later by changes to Mathlib to avoid all the coercion stuff.
+  conv => rhs; rw [← rename_isSymmetric h (σ := σ), ← AlgHom.toFun_eq_coe]
+  rw [RingHom.toMonoidHom_eq_coe, OneHom.toFun_eq_coe, MonoidHom.toOneHom_coe,
+    MonoidHom.coe_ofClass, ← Ideal.map_span]
   exact (Ideal.map_eq_image_of_surjective _ <| rename_surjective _ σ.surjective).symm
 
 @[simp]
